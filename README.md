@@ -1,16 +1,24 @@
 # ASCII Cascade
 
-Convert normal photos, animated GIFs, or ASCII `.txt` files into interactive animated ASCII art — both in a responsive zero-dependency Node.js web app and in the terminal with Python.
+Convert normal photos, animated GIFs, or ASCII `.txt` files into interactive animated ASCII art — both in a responsive zero-dependency web app (deployed on Vercel & runnable locally with Node.js) and in the terminal with Python.
+
+**Live Demo:** https://asciiimage-fawn.vercel.app/
 
 ## Web App
 
-Requires **Node.js** (no `npm install` needed).
+### Run Locally
+Requires **Node.js 18+** (no `npm install` needed).
 
 ```powershell
 node server.js
 ```
 
 Open **http://localhost:3000** in your browser.
+
+### Deploy on Vercel
+Configured via `vercel.json` and `package.json`:
+- Static frontend served from `public/`
+- Serverless API routes in `api/art.js` (`/api/art`, bundling `art.txt`) and `api/fetch-image.js` (`/api/fetch-image`)
 
 ### Features
 - **Photo & Animated GIF to ASCII**: Upload, drag-and-drop, paste an external image/GIF URL, or try the built-in public-domain samples (`astronaut.jpg` and 44-frame `earth.gif`). Tune **Detail Width**, **Contrast**, **Edge Boost**, and **Glow / Dark Ink** style live.
@@ -47,10 +55,17 @@ Open **http://localhost:3000** in your browser.
 
 ## Project Structure
 
-- `server.js` — Zero-dependency HTTP server serving `public/`, read-only `/api/art`, and safe `/api/fetch-image`
+- `api/art.js`, `api/fetch-image.js` — Vercel Serverless Functions (shared with local `server.js`)
+- `server.js` — Zero-dependency local HTTP server serving `public/` and mounting `./api` handlers
+- `vercel.json`, `package.json` — Vercel deployment configuration and Node.js metadata
 - `public/index.html`, `public/style.css`, `public/app.js` — Responsive UI, canvas renderer, and export tools
 - `public/animations.js` — 6 ASCII animation engines + `DistortionField` physics
 - `public/photo_to_ascii.js` — Browser image-to-ASCII converter with Sobel edge boost
 - `public/gif_decoder.js` — Pure-JS GIF87a/GIF89a multi-frame decoder
 - `public/samples/` — Public-domain sample photo (`astronaut.jpg`) and animated GIF (`earth.gif`)
 - `photo_to_ascii.py`, `falling_pieces.py`, `matrix_rain.py` — Standalone Python CLI tools
+
+## Credits
+
+Created by **[Ankush Kumar Singh](https://github.com/Ankushh06)** (`@Ankushh06`).
+

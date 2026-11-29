@@ -476,10 +476,34 @@ input[type="range"]::-moz-range-thumb {
 
 .sidebar-footer {
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(29, 47, 39, 0.7);
   text-align: center;
   font-size: 11px;
   color: #608270;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.credit-line,
+.welcome-credit {
+  margin: 0;
+  font-size: 11.5px;
+  color: #7ea38e;
+}
+
+.credit-line a,
+.welcome-credit a {
+  color: #86efac;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.credit-line a:hover,
+.welcome-credit a:hover {
+  text-decoration: underline;
+  color: #bbf7d0;
 }
 
 /* Main Stage (also supports Fullscreen API) */
