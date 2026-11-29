@@ -102,11 +102,8 @@ const dropOverlay = document.getElementById("dropOverlay");
 
 const photoInput = document.getElementById("photoInput");
 const txtInput = document.getElementById("txtInput");
-const urlForm = document.getElementById("urlForm");
-const urlInput = document.getElementById("urlInput");
 const btnSideSamplePhoto = document.getElementById("btnSideSamplePhoto");
 const btnSideSampleGif = document.getElementById("btnSideSampleGif");
-const btnLoadSavedArt = document.getElementById("btnLoadSavedArt");
 const btnTrySamplePhoto = document.getElementById("btnTrySamplePhoto");
 const btnTrySampleGif = document.getElementById("btnTrySampleGif");
 
@@ -812,43 +809,18 @@ async function handleSelectedFile(file) {
   }
 }
 
-async function loadUrlSource(fetchPath, displayName) {
+async function loadSampleMedia(fetchPath, displayName) {
   errorBanner.hidden = true;
   statusText.textContent = `Loading ${displayName}…`;
   try {
     const res = await fetch(fetchPath, { cache: "no-store" });
     if (!res.ok) {
-      let msg = `HTTP ${res.status}`;
-      try {
-        const body = await res.json();
-        if (body?.error) msg = body.error;
-      } catch {
-        // Ignore non-JSON error bodies
-      }
-      throw new Error(msg);
+      throw new Error(`HTTP ${res.status}`);
     }
     const blob = await res.blob();
     await handleImageBlob(blob, displayName);
   } catch (err) {
     errorBanner.textContent = `Could not load ${displayName} (${err.message}).`;
-    errorBanner.hidden = false;
-  }
-}
-
-async function loadSavedArtTxt() {
-  try {
-    const res = await fetch("/api/art", { cache: "no-store" });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    setArtText(data.art, data.filename || "art.txt", {
-      isCustom: false,
-      keepPhotoBar: false,
-      animate: true,
-    });
-  } catch (err) {
-    errorBanner.textContent = `Could not load art.txt (${err.message}).`;
     errorBanner.hidden = false;
   }
 }
@@ -953,31 +925,18 @@ btnBackHome.addEventListener("click", () => {
 });
 btnSideSamplePhoto.addEventListener("click", () => {
   closeDrawer();
-  loadUrlSource("/samples/astronaut.jpg", "astronaut_nasa.jpg");
+  loadSampleMedia("/samples/astronaut.jpg", "astronaut_nasa.jpg");
 });
 btnTrySamplePhoto.addEventListener("click", () =>
-  loadUrlSource("/samples/astronaut.jpg", "astronaut_nasa.jpg"),
+  loadSampleMedia("/samples/astronaut.jpg", "astronaut_nasa.jpg"),
 );
 btnSideSampleGif.addEventListener("click", () => {
   closeDrawer();
-  loadUrlSource("/samples/earth.gif", "earth.gif");
+  loadSampleMedia("/samples/earth.gif", "earth.gif");
 });
 btnTrySampleGif.addEventListener("click", () =>
-  loadUrlSource("/samples/earth.gif", "earth.gif"),
+  loadSampleMedia("/samples/earth.gif", "earth.gif"),
 );
-btnLoadSavedArt.addEventListener("click", () => {
-  closeDrawer();
-  loadSavedArtTxt();
-});
-
-urlForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const rawUrl = urlInput.value.trim();
-  if (!rawUrl) return;
-  closeDrawer();
-  const cleanName = rawUrl.split("?")[0].split("/").pop() || "internet_image";
-  await loadUrlSource(`/api/fetch-image?url=${encodeURIComponent(rawUrl)}`, cleanName);
-});
 
 for (const btn of effectButtons) {
   btn.addEventListener("click", () => {

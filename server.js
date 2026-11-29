@@ -1,18 +1,14 @@
 /**
- * Zero-dependency Node.js localhost server for ASCII Cascade animations.
- * Serves the static web app from ./public and mounts the shared ./api handlers.
+ * Zero-dependency Node.js static server for ASCII Cascade animations.
+ * Serves ./public cleanly for local previews.
  */
 
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 
-const { createArtHandler } = require("./api/art");
-const fetchImageHandler = require("./api/fetch-image");
-
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
-const ART_PATH = path.join(ROOT_DIR, "art.txt");
 const DEFAULT_PORT = Number.parseInt(process.env.PORT || "3000", 10);
 
 const MIME_TYPES = {
@@ -53,24 +49,13 @@ function sendText(res, statusCode, body, contentType = "text/plain; charset=utf-
 }
 
 /**
- * Create the HTTP server instance serving the UI, /api/art, and /api/fetch-image.
+ * Create the static HTTP server instance serving ./public.
  */
 function createAppServer(options = {}) {
   const publicDir = options.publicDir || PUBLIC_DIR;
-  const artHandler = createArtHandler(options.artPath || ART_PATH);
 
-  return http.createServer(async (req, res) => {
+  return http.createServer((req, res) => {
     const reqUrl = new URL(req.url || "/", "http://localhost");
-
-    if (reqUrl.pathname === "/api/art") {
-      artHandler(req, res);
-      return;
-    }
-
-    if (reqUrl.pathname === "/api/fetch-image") {
-      await fetchImageHandler(req, res);
-      return;
-    }
 
     if (req.method !== "GET" && req.method !== "HEAD") {
       sendText(res, 405, "Method Not Allowed");
@@ -154,5 +139,4 @@ module.exports = {
   createAppServer,
   resolvePublicPath,
   startServer,
-  validatePublicHttpUrl: fetchImageHandler.validatePublicHttpUrl,
 };

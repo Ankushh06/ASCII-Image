@@ -16,12 +16,10 @@ node server.js
 Open **http://localhost:3000** in your browser.
 
 ### Deploy on Vercel
-Configured via `vercel.json` and `package.json`:
-- Static frontend served from `public/`
-- Serverless API routes in `api/art.js` (`/api/art`, bundling `art.txt`) and `api/fetch-image.js` (`/api/fetch-image`)
+Configured via `vercel.json` to serve `public/` as a fast static site with zero backend configuration needed.
 
 ### Features
-- **Photo & Animated GIF to ASCII**: Upload, drag-and-drop, paste an external image/GIF URL, or try the built-in public-domain samples (`astronaut.jpg` and 44-frame `earth.gif`). Tune **Detail Width**, **Contrast**, **Edge Boost**, and **Glow / Dark Ink** style live.
+- **Photo & Animated GIF to ASCII**: Upload, drag-and-drop, open `.txt` files, or try the built-in public-domain samples (`astronaut.jpg` and 44-frame `earth.gif`). Tune **Detail Width**, **Contrast**, **Edge Boost**, and **Glow / Dark Ink** style live.
 - **6 Animation Effects**:
   1. **Matrix Rain** — Digital green rain streams progressively decode the artwork.
   2. **Falling Pieces** — Characters drop from the top under gravity into place.
@@ -55,9 +53,8 @@ Configured via `vercel.json` and `package.json`:
 
 ## Project Structure
 
-- `api/art.js`, `api/fetch-image.js` — Vercel Serverless Functions (shared with local `server.js`)
-- `server.js` — Zero-dependency local HTTP server serving `public/` and mounting `./api` handlers
-- `vercel.json`, `package.json` — Vercel deployment configuration and Node.js metadata
+- `server.js` — Zero-dependency local static HTTP server serving `public/`
+- `vercel.json`, `package.json` — Vercel static deployment configuration and Node.js metadata
 - `public/index.html`, `public/style.css`, `public/app.js` — Responsive UI, canvas renderer, and export tools
 - `public/animations.js` — 6 ASCII animation engines + `DistortionField` physics
 - `public/photo_to_ascii.js` — Browser image-to-ASCII converter with Sobel edge boost

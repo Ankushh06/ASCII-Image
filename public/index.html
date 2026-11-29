@@ -84,17 +84,6 @@
               <input id="photoInput" type="file" accept="image/*,.gif" hidden />
             </label>
 
-            <form id="urlForm" class="url-row">
-              <input
-                id="urlInput"
-                class="url-input"
-                type="url"
-                placeholder="Paste photo or GIF URL…"
-                aria-label="Paste image or GIF URL"
-              />
-              <button class="btn btn-surface btn-sm" type="submit">Load</button>
-            </form>
-
             <div class="two-col">
               <button id="btnSideSamplePhoto" class="btn btn-surface btn-sm" type="button">
                 Sample Photo
@@ -104,15 +93,10 @@
               </button>
             </div>
 
-            <div class="two-col">
-              <label class="btn btn-ghost btn-sm" for="txtInput">
-                Open .txt
-                <input id="txtInput" type="file" accept=".txt,text/plain" hidden />
-              </label>
-              <button id="btnLoadSavedArt" class="btn btn-ghost btn-sm" type="button">
-                Saved art.txt
-              </button>
-            </div>
+            <label class="btn btn-ghost btn-sm full-width" for="txtInput">
+              Open .txt
+              <input id="txtInput" type="file" accept=".txt,text/plain" hidden />
+            </label>
           </div>
         </section>
 

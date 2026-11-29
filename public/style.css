@@ -205,32 +205,6 @@ body {
   width: 100%;
 }
 
-/* URL input row */
-.url-row {
-  display: flex;
-  gap: 6px;
-}
-
-.url-input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 9px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #0a120f;
-  color: var(--text);
-  font-size: 12px;
-  outline: none;
-}
-
-.url-input:focus {
-  border-color: var(--accent);
-}
-
-.url-input::placeholder {
-  color: #5b7c6a;
-}
-
 /* Animation effect grid */
 .effect-grid {
   display: grid;
