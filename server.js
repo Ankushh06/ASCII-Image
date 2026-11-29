@@ -62,6 +62,11 @@ function createAppServer(options = {}) {
       return;
     }
 
+    if (reqUrl.pathname === "/_vercel/insights/script.js") {
+      sendText(res, 200, "/* Vercel Web Analytics stub on localhost */\n", MIME_TYPES[".js"]);
+      return;
+    }
+
     let filePath;
     try {
       filePath = resolvePublicPath(reqUrl.pathname, publicDir);
