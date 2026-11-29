@@ -133,8 +133,6 @@ function resolvePublicPath(requestPath, publicDir = PUBLIC_DIR) {
   return target;
 }
 
-const MAX_ART_BYTES = 2 * 1024 * 1024;
-
 function sendText(res, statusCode, body, contentType = "text/plain; charset=utf-8") {
   res.writeHead(statusCode, {
     "Content-Type": contentType,
@@ -145,30 +143,6 @@ function sendText(res, statusCode, body, contentType = "text/plain; charset=utf-
 
 function sendJson(res, statusCode, data) {
   sendText(res, statusCode, JSON.stringify(data), MIME_TYPES[".json"]);
-}
-
-function readRequestJson(req, maxBytes) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let total = 0;
-    req.on("data", (chunk) => {
-      total += chunk.length;
-      if (total > maxBytes) {
-        reject(Object.assign(new Error("Payload too large"), { statusCode: 413 }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      } catch {
-        reject(Object.assign(new Error("Invalid JSON"), { statusCode: 400 }));
-      }
-    });
-    req.on("error", (err) => reject(err));
-  });
 }
 
 /**
@@ -182,21 +156,6 @@ function createAppServer(options = {}) {
     const reqUrl = new URL(req.url || "/", "http://localhost");
 
     if (reqUrl.pathname === "/api/art") {
-      if (req.method === "POST") {
-        try {
-          const payload = await readRequestJson(req, MAX_ART_BYTES);
-          if (!payload || typeof payload.art !== "string" || !payload.art.trim()) {
-            sendJson(res, 400, { error: "Missing non-empty 'art' string" });
-            return;
-          }
-          await fs.promises.writeFile(artPath, payload.art, "utf8");
-          sendJson(res, 200, { ok: true, filename: path.basename(artPath) });
-        } catch (err) {
-          sendJson(res, err.statusCode || 500, { error: err.message });
-        }
-        return;
-      }
-
       if (req.method !== "GET" && req.method !== "HEAD") {
         sendText(res, 405, "Method Not Allowed");
         return;

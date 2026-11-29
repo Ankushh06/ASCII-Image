@@ -114,12 +114,24 @@
         <section class="panel-section">
           <h2 class="section-title">Animation</h2>
           <div class="stack-gap">
-            <div class="segmented" role="group" aria-label="Animation mode">
-              <button id="btnMatrix" class="seg-btn active" type="button" data-mode="matrix">
+            <div id="effectGrid" class="effect-grid" role="group" aria-label="Animation effect">
+              <button class="seg-btn active" type="button" data-mode="matrix">
                 Matrix Rain
               </button>
-              <button id="btnFalling" class="seg-btn" type="button" data-mode="falling">
+              <button class="seg-btn" type="button" data-mode="falling">
                 Falling Pieces
+              </button>
+              <button class="seg-btn" type="button" data-mode="scatter">
+                Vortex Scatter
+              </button>
+              <button class="seg-btn" type="button" data-mode="ripple">
+                Center Ripple
+              </button>
+              <button class="seg-btn" type="button" data-mode="decode">
+                Cyber Decode
+              </button>
+              <button class="seg-btn" type="button" data-mode="interlace">
+                Slice Interlace
               </button>
             </div>
 
@@ -214,13 +226,16 @@
           <h2 class="section-title">Export</h2>
           <div class="stack-gap">
             <div class="two-col">
+              <button id="btnCopyTxt" class="btn btn-surface btn-sm" type="button">
+                Copy .txt
+              </button>
               <button id="btnDownloadTxt" class="btn btn-surface btn-sm" type="button">
                 Download .txt
               </button>
-              <button id="btnSaveArt" class="btn btn-surface btn-sm pill-save" type="button" hidden>
-                Save art.txt
-              </button>
             </div>
+            <button id="btnDownloadPng" class="btn btn-accent btn-sm full-width" type="button">
+              Download PNG
+            </button>
             <button id="btnBackHome" class="btn btn-ghost btn-sm full-width" type="button">
               Back to Welcome Page
             </button>
@@ -228,7 +243,7 @@
         </section>
 
         <div class="sidebar-footer">
-          <span class="hint-line">Space: Replay • M: Matrix • F: Falling</span>
+          <span class="hint-line">1-6: Effects • Space: Replay</span>
         </div>
       </aside>
 
@@ -236,8 +251,8 @@
         <canvas id="bgRainCanvas" class="bg-rain-canvas" aria-hidden="true"></canvas>
 
         <div id="stageHud" class="stage-hud" hidden>
-          <button id="btnHudMode" class="hud-btn" type="button" title="Switch effect mode">
-            Switch: Falling
+          <button id="btnHudMode" class="hud-btn" type="button" title="Cycle animation effect">
+            Next: Falling Pieces
           </button>
           <button id="btnHudReplay" class="hud-btn" type="button" title="Replay (Space)">
             Replay

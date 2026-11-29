@@ -236,6 +236,28 @@ export class MatrixRainEngine {
   }
 }
 
+function createGridMask(height, width) {
+  return Array.from({ length: height }, () => new Uint8Array(width));
+}
+
+function createFlashGrid(height, width) {
+  return Array.from({ length: height }, () => new Float32Array(width));
+}
+
+function decayFlashGrid(flashTimer, width, height, dt) {
+  let anyFlash = false;
+  for (let r = 0; r < height; r += 1) {
+    const rowFlash = flashTimer[r];
+    for (let c = 0; c < width; c += 1) {
+      if (rowFlash[c] > 0) {
+        rowFlash[c] = Math.max(0, rowFlash[c] - dt);
+        if (rowFlash[c] > 0) anyFlash = true;
+      }
+    }
+  }
+  return anyFlash;
+}
+
 /**
  * Gravity-driven Falling Pieces engine: characters drop from row 0 into place.
  */
@@ -253,12 +275,8 @@ export class FallingPiecesEngine {
     this.nextSpawnIdx = 0;
     this.hasActiveFlash = false;
 
-    this.landed = Array.from({ length: this.height }, () =>
-      new Uint8Array(this.width),
-    );
-    this.flashTimer = Array.from({ length: this.height }, () =>
-      new Float32Array(this.width),
-    );
+    this.landed = createGridMask(this.height, this.width);
+    this.flashTimer = createFlashGrid(this.height, this.width);
 
     const baseVy = Math.max(14, this.height * 0.42); // rows/sec
     const baseGravity = Math.max(70, this.height * 3.0); // rows/sec^2
@@ -276,6 +294,8 @@ export class FallingPiecesEngine {
           piece: {
             targetRow: r,
             targetCol: c,
+            drawCol: c,
+            drawRow: 0,
             char: ch,
             y: 0,
             vy: baseVy * (0.8 + this.rng() * 0.5),
@@ -288,6 +308,14 @@ export class FallingPiecesEngine {
     candidates.sort((a, b) => a.priority - b.priority);
     this.pieces = candidates.map((entry) => entry.piece);
     this.active = [];
+  }
+
+  get revealed() {
+    return this.landed;
+  }
+
+  get activeParticles() {
+    return this.active;
   }
 
   get revealedCount() {
@@ -309,16 +337,7 @@ export class FallingPiecesEngine {
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     this.elapsed += dt;
 
-    let anyFlash = false;
-    for (let r = 0; r < this.height; r += 1) {
-      const rowFlash = this.flashTimer[r];
-      for (let c = 0; c < this.width; c += 1) {
-        if (rowFlash[c] > 0) {
-          rowFlash[c] = Math.max(0, rowFlash[c] - dt);
-          if (rowFlash[c] > 0) anyFlash = true;
-        }
-      }
-    }
+    let anyFlash = decayFlashGrid(this.flashTimer, this.width, this.height, dt);
 
     const spawnRatio = Math.min(1, this.elapsed / this.spawnDuration);
     const targetSpawned = Math.min(
@@ -341,10 +360,434 @@ export class FallingPiecesEngine {
         anyFlash = true;
         this.landedCount += 1;
       } else {
+        piece.drawRow = piece.y;
         stillFalling.push(piece);
       }
     }
     this.active = stillFalling;
+    this.hasActiveFlash = anyFlash;
+  }
+}
+
+/**
+ * Vortex Scatter engine: scattered glyphs swirl inward into the portrait.
+ */
+export class ScatterAssembleEngine {
+  constructor(art, options = {}) {
+    this.rows = art.rows;
+    this.width = art.width;
+    this.height = art.height;
+    this.totalTargets = art.totalTargets;
+    this.duration = Math.max(0.6, options.duration ?? 5.5);
+    this.rng = createRng(options.seed ?? null);
+
+    this.elapsed = 0;
+    this.revealedCount = 0;
+    this.nextIdx = 0;
+    this.hasActiveFlash = false;
+
+    this.revealed = createGridMask(this.height, this.width);
+    this.flashTimer = createFlashGrid(this.height, this.width);
+
+    const cx = (this.width - 1) / 2;
+    const cy = (this.height - 1) / 2;
+    const maxRadius = Math.max(12, Math.hypot(this.width, this.height) * 0.55);
+
+    const pending = [];
+    for (let r = 0; r < this.height; r += 1) {
+      const row = this.rows[r];
+      for (let c = 0; c < this.width; c += 1) {
+        const ch = row[c];
+        if (ch === " ") continue;
+        const angle = this.rng() * Math.PI * 2;
+        const dist = maxRadius * (0.35 + this.rng() * 0.65);
+        const startCol = Math.max(
+          -this.width * 0.15,
+          Math.min(this.width * 1.15, cx + Math.cos(angle) * dist),
+        );
+        const startRow = Math.max(
+          -this.height * 0.15,
+          Math.min(this.height * 1.15, cy + (Math.sin(angle) * dist) / 1.95),
+        );
+        const delay = this.rng() * this.duration * 0.52;
+        const travel = this.duration * (0.34 + this.rng() * 0.22);
+        pending.push({
+          targetRow: r,
+          targetCol: c,
+          startCol,
+          startRow,
+          drawCol: startCol,
+          drawRow: startRow,
+          swirl: (this.rng() > 0.5 ? 1 : -1) * (0.8 + this.rng() * 1.1),
+          delay,
+          travel,
+          char: ch,
+        });
+      }
+    }
+
+    pending.sort((a, b) => a.delay - b.delay);
+    this.pending = pending;
+    this.activeParticles = [];
+  }
+
+  get isComplete() {
+    if (this.totalTargets === 0) return true;
+    return (
+      this.revealedCount >= this.totalTargets &&
+      !this.hasActiveFlash &&
+      this.activeParticles.length === 0
+    );
+  }
+
+  get progress() {
+    return this.totalTargets === 0 ? 1 : this.revealedCount / this.totalTargets;
+  }
+
+  step(rawDt) {
+    if (this.isComplete) return;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this.elapsed += dt;
+
+    let anyFlash = decayFlashGrid(this.flashTimer, this.width, this.height, dt);
+
+    while (
+      this.nextIdx < this.pending.length &&
+      this.pending[this.nextIdx].delay <= this.elapsed
+    ) {
+      this.activeParticles.push(this.pending[this.nextIdx]);
+      this.nextIdx += 1;
+    }
+
+    const remaining = [];
+    for (const p of this.activeParticles) {
+      const t = (this.elapsed - p.delay) / p.travel;
+      if (t >= 1) {
+        this.revealed[p.targetRow][p.targetCol] = 1;
+        this.flashTimer[p.targetRow][p.targetCol] = 0.11;
+        anyFlash = true;
+        this.revealedCount += 1;
+        continue;
+      }
+      const ease = 1 - (1 - t) ** 3;
+      const dx = p.targetCol - p.startCol;
+      const dy = p.targetRow - p.startRow;
+      const theta = (1 - ease) * p.swirl;
+      const cos = Math.cos(theta);
+      const sin = Math.sin(theta);
+      const remX = dx * (1 - ease);
+      const remY = dy * (1 - ease);
+      p.drawCol = p.targetCol - (remX * cos - remY * sin * 1.95);
+      p.drawRow = p.targetRow - ((remX * sin) / 1.95 + remY * cos);
+      remaining.push(p);
+    }
+    this.activeParticles = remaining;
+    this.hasActiveFlash = anyFlash;
+  }
+}
+
+/**
+ * Center Ripple engine: radial shockwave pops digits upward from center outward.
+ */
+export class RippleRevealEngine {
+  constructor(art, options = {}) {
+    this.rows = art.rows;
+    this.width = art.width;
+    this.height = art.height;
+    this.totalTargets = art.totalTargets;
+    this.duration = Math.max(0.6, options.duration ?? 5.5);
+    this.waveDuration = this.duration * 0.78;
+    this.rng = createRng(options.seed ?? null);
+
+    this.elapsed = 0;
+    this.revealedCount = 0;
+    this.nextIdx = 0;
+    this.hasActiveFlash = false;
+
+    this.revealed = createGridMask(this.height, this.width);
+    this.flashTimer = createFlashGrid(this.height, this.width);
+
+    const cx = (this.width - 1) / 2;
+    const cy = (this.height - 1) / 2;
+    const maxDist = Math.max(1, Math.hypot(cx, cy * 1.95));
+
+    const ordered = [];
+    for (let r = 0; r < this.height; r += 1) {
+      const row = this.rows[r];
+      for (let c = 0; c < this.width; c += 1) {
+        const ch = row[c];
+        if (ch === " ") continue;
+        const normD = Math.hypot(c - cx, (r - cy) * 1.95) / maxDist;
+        const wakeAt = Math.max(0, normD + (this.rng() - 0.5) * 0.05);
+        ordered.push({
+          targetRow: r,
+          targetCol: c,
+          drawCol: c,
+          drawRow: r,
+          wakeAt,
+          age: 0,
+          bounceTime: 0.28,
+          char: ch,
+        });
+      }
+    }
+
+    ordered.sort((a, b) => a.wakeAt - b.wakeAt);
+    this.ordered = ordered;
+    this.activeParticles = [];
+  }
+
+  get isComplete() {
+    if (this.totalTargets === 0) return true;
+    return (
+      this.revealedCount >= this.totalTargets &&
+      !this.hasActiveFlash &&
+      this.activeParticles.length === 0
+    );
+  }
+
+  get progress() {
+    return this.totalTargets === 0 ? 1 : this.revealedCount / this.totalTargets;
+  }
+
+  step(rawDt) {
+    if (this.isComplete) return;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this.elapsed += dt;
+
+    let anyFlash = decayFlashGrid(this.flashTimer, this.width, this.height, dt);
+    const waveFront = this.elapsed / this.waveDuration;
+
+    while (
+      this.nextIdx < this.ordered.length &&
+      this.ordered[this.nextIdx].wakeAt <= waveFront
+    ) {
+      this.activeParticles.push(this.ordered[this.nextIdx]);
+      this.nextIdx += 1;
+    }
+
+    const bouncing = [];
+    for (const p of this.activeParticles) {
+      p.age += dt;
+      const u = p.age / p.bounceTime;
+      if (u >= 1) {
+        this.revealed[p.targetRow][p.targetCol] = 1;
+        this.flashTimer[p.targetRow][p.targetCol] = 0.12;
+        anyFlash = true;
+        this.revealedCount += 1;
+      } else {
+        p.drawRow = Math.max(0, p.targetRow - Math.sin(u * Math.PI) * 1.6);
+        bouncing.push(p);
+      }
+    }
+    this.activeParticles = bouncing;
+    this.hasActiveFlash = anyFlash;
+  }
+}
+
+/**
+ * Cyber Decode engine: diagonal sweep scrambles cipher glyphs before locking.
+ */
+export class CipherDecodeEngine {
+  constructor(art, options = {}) {
+    this.rows = art.rows;
+    this.width = art.width;
+    this.height = art.height;
+    this.totalTargets = art.totalTargets;
+    this.duration = Math.max(0.6, options.duration ?? 5.5);
+    this.scanDuration = this.duration * 0.78;
+    this.rng = createRng(options.seed ?? null);
+
+    this.elapsed = 0;
+    this.revealedCount = 0;
+    this.nextIdx = 0;
+    this.hasActiveFlash = false;
+
+    this.revealed = createGridMask(this.height, this.width);
+    this.flashTimer = createFlashGrid(this.height, this.width);
+
+    const wDenom = Math.max(1, this.width - 1);
+    const hDenom = Math.max(1, this.height - 1);
+    const ordered = [];
+
+    for (let r = 0; r < this.height; r += 1) {
+      const row = this.rows[r];
+      for (let c = 0; c < this.width; c += 1) {
+        const ch = row[c];
+        if (ch === " ") continue;
+        const scanAt =
+          (r / hDenom) * 0.7 + (c / wDenom) * 0.25 + this.rng() * 0.1;
+        ordered.push({
+          targetRow: r,
+          targetCol: c,
+          drawCol: c,
+          drawRow: r,
+          scanAt,
+          age: 0,
+          glyphTimer: 0,
+          scrambleDuration: 0.24 + this.rng() * 0.22,
+          char: RAIN_ALPHABET[Math.floor(this.rng() * RAIN_ALPHABET.length)],
+        });
+      }
+    }
+
+    ordered.sort((a, b) => a.scanAt - b.scanAt);
+    this.ordered = ordered;
+    this.activeParticles = [];
+  }
+
+  get isComplete() {
+    if (this.totalTargets === 0) return true;
+    return (
+      this.revealedCount >= this.totalTargets &&
+      !this.hasActiveFlash &&
+      this.activeParticles.length === 0
+    );
+  }
+
+  get progress() {
+    return this.totalTargets === 0 ? 1 : this.revealedCount / this.totalTargets;
+  }
+
+  step(rawDt) {
+    if (this.isComplete) return;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this.elapsed += dt;
+
+    let anyFlash = decayFlashGrid(this.flashTimer, this.width, this.height, dt);
+    const front = this.elapsed / this.scanDuration;
+
+    while (
+      this.nextIdx < this.ordered.length &&
+      this.ordered[this.nextIdx].scanAt <= front
+    ) {
+      this.activeParticles.push(this.ordered[this.nextIdx]);
+      this.nextIdx += 1;
+    }
+
+    const decoding = [];
+    for (const p of this.activeParticles) {
+      p.age += dt;
+      p.glyphTimer += dt;
+      if (p.age >= p.scrambleDuration) {
+        this.revealed[p.targetRow][p.targetCol] = 1;
+        this.flashTimer[p.targetRow][p.targetCol] = 0.1;
+        anyFlash = true;
+        this.revealedCount += 1;
+      } else {
+        if (p.glyphTimer >= 0.04) {
+          p.glyphTimer = 0;
+          p.char = RAIN_ALPHABET[Math.floor(this.rng() * RAIN_ALPHABET.length)];
+        }
+        decoding.push(p);
+      }
+    }
+    this.activeParticles = decoding;
+    this.hasActiveFlash = anyFlash;
+  }
+}
+
+/**
+ * Slice Interlace engine: horizontal rows slide in from alternating edges.
+ */
+export class InterlaceSliceEngine {
+  constructor(art, options = {}) {
+    this.rows = art.rows;
+    this.width = art.width;
+    this.height = art.height;
+    this.totalTargets = art.totalTargets;
+    this.duration = Math.max(0.6, options.duration ?? 5.5);
+    this.rng = createRng(options.seed ?? null);
+
+    this.elapsed = 0;
+    this.revealedCount = 0;
+    this.nextBandIdx = 0;
+    this.hasActiveFlash = false;
+
+    this.revealed = createGridMask(this.height, this.width);
+    this.flashTimer = createFlashGrid(this.height, this.width);
+
+    const hDenom = Math.max(1, this.height - 1);
+    const bandSpecs = [];
+    for (let r = 0; r < this.height; r += 1) {
+      const row = this.rows[r];
+      const cells = [];
+      for (let c = 0; c < this.width; c += 1) {
+        if (row[c] !== " ") {
+          cells.push({ targetRow: r, targetCol: c, char: row[c] });
+        }
+      }
+      if (cells.length === 0) continue;
+      const fromLeft = r % 2 === 0;
+      const offsetCols = (fromLeft ? -1 : 1) * (this.width * 0.65);
+      const delay = (r / hDenom) * this.duration * 0.5 + this.rng() * 0.12;
+      const travel = this.duration * 0.36;
+      bandSpecs.push({ r, cells, offsetCols, delay, travel });
+    }
+
+    bandSpecs.sort((a, b) => a.delay - b.delay);
+    this.bandSpecs = bandSpecs;
+    this.activeBands = [];
+    this.activeParticles = [];
+  }
+
+  get isComplete() {
+    if (this.totalTargets === 0) return true;
+    return (
+      this.revealedCount >= this.totalTargets &&
+      !this.hasActiveFlash &&
+      this.activeBands.length === 0
+    );
+  }
+
+  get progress() {
+    return this.totalTargets === 0 ? 1 : this.revealedCount / this.totalTargets;
+  }
+
+  step(rawDt) {
+    if (this.isComplete) return;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this.elapsed += dt;
+
+    let anyFlash = decayFlashGrid(this.flashTimer, this.width, this.height, dt);
+
+    while (
+      this.nextBandIdx < this.bandSpecs.length &&
+      this.bandSpecs[this.nextBandIdx].delay <= this.elapsed
+    ) {
+      this.activeBands.push(this.bandSpecs[this.nextBandIdx]);
+      this.nextBandIdx += 1;
+    }
+
+    const movingBands = [];
+    const particles = [];
+    for (const band of this.activeBands) {
+      const t = (this.elapsed - band.delay) / band.travel;
+      if (t >= 1) {
+        for (const cell of band.cells) {
+          this.revealed[cell.targetRow][cell.targetCol] = 1;
+          this.flashTimer[cell.targetRow][cell.targetCol] = 0.09;
+          this.revealedCount += 1;
+        }
+        anyFlash = true;
+      } else {
+        const ease = 1 - (1 - t) ** 3;
+        const shift = band.offsetCols * (1 - ease);
+        for (const cell of band.cells) {
+          particles.push({
+            targetRow: cell.targetRow,
+            targetCol: cell.targetCol,
+            drawCol: cell.targetCol + shift,
+            drawRow: cell.targetRow,
+            char: cell.char,
+          });
+        }
+        movingBands.push(band);
+      }
+    }
+
+    this.activeBands = movingBands;
+    this.activeParticles = particles;
     this.hasActiveFlash = anyFlash;
   }
 }

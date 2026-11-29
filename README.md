@@ -13,7 +13,7 @@ node server.js
 Open **http://localhost:3000** in your browser.
 
 Features:
-- **Photo & GIF to ASCII**: Upload, drag-and-drop, or paste an image/GIF URL, tune detail width, contrast, edge boost, and Glow/Dark Ink style, and download or save as `art.txt`.
+- **Photo & GIF to ASCII**: Upload, drag-and-drop, or paste an image/GIF URL, tune detail width, contrast, edge boost, and Glow/Dark Ink style, and copy or download `.txt` / `.png`.
 - **Matrix Rain & Falling Pieces**: Real-time HTML5 `<canvas>` animations, including multi-frame animated GIF decoding.
 - **Cursor Distortion**: Move or touch-drag across characters to distort them with spring physics and chromatic aberration.
 - **Fullscreen & Responsive**: Works across desktop, tablet, and mobile viewports with a collapsible controls drawer and Fullscreen mode.

@@ -1,8 +1,12 @@
 import {
+  CipherDecodeEngine,
   DistortionField,
   FallingPiecesEngine,
+  InterlaceSliceEngine,
   MatrixRainEngine,
   RAIN_ALPHABET,
+  RippleRevealEngine,
+  ScatterAssembleEngine,
   getDensityTier,
   parseArtGrid,
 } from "./animations.js";
@@ -13,6 +17,64 @@ const FONT_STACK = '"Cascadia Mono", Consolas, "Courier New", monospace';
 
 const MATRIX_FINAL_SHADES = ["#22c55e", "#4ade80", "#bbf7d0"];
 const WHITE_FINAL_SHADES = ["#94a3b8", "#cbd5e1", "#f8fafc"];
+
+const EFFECTS = {
+  matrix: {
+    label: "Matrix Rain",
+    duration: 6.0,
+    Engine: MatrixRainEngine,
+    toneOnLabel: "Green Shade",
+    toneOffLabel: "White Final",
+    activeColor: "#4ade80",
+    flashColor: "#f0fdf4",
+  },
+  falling: {
+    label: "Falling Pieces",
+    duration: 5.5,
+    Engine: FallingPiecesEngine,
+    toneOnLabel: "Cyan/Gold",
+    toneOffLabel: "Monochrome",
+    activeColor: "#38bdf8",
+    flashColor: "#fde047",
+  },
+  scatter: {
+    label: "Vortex Scatter",
+    duration: 5.5,
+    Engine: ScatterAssembleEngine,
+    toneOnLabel: "Violet/Cyan",
+    toneOffLabel: "Monochrome",
+    activeColor: "#a78bfa",
+    flashColor: "#38bdf8",
+  },
+  ripple: {
+    label: "Center Ripple",
+    duration: 5.0,
+    Engine: RippleRevealEngine,
+    toneOnLabel: "Neon Pulse",
+    toneOffLabel: "Monochrome",
+    activeColor: "#f472b6",
+    flashColor: "#67e8f9",
+  },
+  decode: {
+    label: "Cyber Decode",
+    duration: 5.5,
+    Engine: CipherDecodeEngine,
+    toneOnLabel: "Amber/Green",
+    toneOffLabel: "Monochrome",
+    activeColor: "#facc15",
+    flashColor: "#4ade80",
+  },
+  interlace: {
+    label: "Slice Interlace",
+    duration: 4.8,
+    Engine: InterlaceSliceEngine,
+    toneOnLabel: "Teal Scan",
+    toneOffLabel: "Monochrome",
+    activeColor: "#2dd4bf",
+    flashColor: "#e0f2fe",
+  },
+};
+const EFFECT_ORDER = Object.keys(EFFECTS);
 
 const stage = document.getElementById("stage");
 const bgRainCanvas = document.getElementById("bgRainCanvas");
@@ -48,8 +110,8 @@ const btnLoadSavedArt = document.getElementById("btnLoadSavedArt");
 const btnTrySamplePhoto = document.getElementById("btnTrySamplePhoto");
 const btnTrySampleGif = document.getElementById("btnTrySampleGif");
 
-const btnMatrix = document.getElementById("btnMatrix");
-const btnFalling = document.getElementById("btnFalling");
+const effectGrid = document.getElementById("effectGrid");
+const effectButtons = Array.from(effectGrid.querySelectorAll("[data-mode]"));
 const btnReplay = document.getElementById("btnReplay");
 const btnFullscreen = document.getElementById("btnFullscreen");
 const fullscreenLabel = document.getElementById("fullscreenLabel");
@@ -73,8 +135,9 @@ const btnGifToggle = document.getElementById("btnGifToggle");
 const gifFrameMeta = document.getElementById("gifFrameMeta");
 
 const exportGroup = document.getElementById("exportGroup");
+const btnCopyTxt = document.getElementById("btnCopyTxt");
 const btnDownloadTxt = document.getElementById("btnDownloadTxt");
-const btnSaveArt = document.getElementById("btnSaveArt");
+const btnDownloadPng = document.getElementById("btnDownloadPng");
 const btnBackHome = document.getElementById("btnBackHome");
 
 const state = {
@@ -118,11 +181,25 @@ const state = {
   },
 };
 
+function getEffectConfig(mode = state.mode) {
+  return EFFECTS[mode] || EFFECTS.matrix;
+}
+
+function getNextMode(mode = state.mode) {
+  const idx = EFFECT_ORDER.indexOf(mode);
+  return EFFECT_ORDER[(idx + 1) % EFFECT_ORDER.length];
+}
+
 function updateToneButtonLabel() {
+  const effect = getEffectConfig();
   if (state.mode === "matrix") {
-    btnTone.textContent = state.whiteFinal ? "White Final" : "Green Shade";
+    btnTone.textContent = state.whiteFinal
+      ? effect.toneOffLabel
+      : effect.toneOnLabel;
   } else {
-    btnTone.textContent = state.colorDrops ? "Cyan/Gold" : "Monochrome";
+    btnTone.textContent = state.colorDrops
+      ? effect.toneOnLabel
+      : effect.toneOffLabel;
   }
 }
 
@@ -235,7 +312,6 @@ function showWelcomeView() {
   gifRow.hidden = true;
   exportGroup.hidden = true;
   btnReplay.disabled = true;
-  btnSaveArt.hidden = true;
   artMeta.textContent = "Ready for a photo or GIF";
   statusText.textContent = "Upload a photo or GIF, or try a sample to start";
 
@@ -296,7 +372,7 @@ function getActiveRows() {
   return state.engine ? state.engine.rows : [];
 }
 
-function drawCell(ch, r, c, width, baseColor, lastColor) {
+function drawCell(ch, r, c, width, baseColor, lastColor, drawCol = c, drawRow = r) {
   const { charW, rowH } = state.metrics;
   const dist = state.distortEnabled ? state.distortion : null;
 
@@ -307,8 +383,8 @@ function drawCell(ch, r, c, width, baseColor, lastColor) {
     const g = dist.glitch[idx];
 
     if (ox !== 0 || oy !== 0 || g !== 0) {
-      const drawX = (c + ox) * charW;
-      const drawY = (r + oy) * rowH;
+      const drawX = (drawCol + ox) * charW;
+      const drawY = (drawRow + oy) * rowH;
       const glyph = g > 0.28 ? RAIN_ALPHABET[dist.glitchGlyph[idx]] : ch;
 
       if (g > 0.14) {
@@ -332,7 +408,7 @@ function drawCell(ch, r, c, width, baseColor, lastColor) {
   if (baseColor !== lastColor) {
     ctx.fillStyle = baseColor;
   }
-  ctx.fillText(ch, c * charW, r * rowH);
+  ctx.fillText(ch, drawCol * charW, drawRow * rowH);
   return baseColor;
 }
 
@@ -393,43 +469,51 @@ function drawMatrixFrame(engine) {
   }
 }
 
-function drawFallingFrame(engine) {
+function drawParticleFrame(engine, effect) {
   const { cssW, cssH } = state.metrics;
-  const { width, height, landed, flashTimer, active } = engine;
+  const { width, height, revealed, flashTimer, activeParticles } = engine;
   const activeRows = getActiveRows();
+  const useFinalGreen = state.mode === "decode" && state.colorDrops;
+  const finalPalette = useFinalGreen ? MATRIX_FINAL_SHADES : WHITE_FINAL_SHADES;
 
   ctx.clearRect(0, 0, cssW, cssH);
 
   let lastColor = "";
   for (let r = 0; r < height; r += 1) {
     const row = activeRows[r];
-    const rowLanded = landed[r];
+    const rowRev = revealed[r];
     const rowFlash = flashTimer[r];
 
     for (let c = 0; c < width; c += 1) {
-      if (rowLanded[c] === 0) continue;
+      if (rowRev[c] === 0) continue;
       const ch = row[c];
       if (ch === " ") continue;
 
       const color =
         state.colorDrops && rowFlash[c] > 0
-          ? "#fde047"
-          : WHITE_FINAL_SHADES[getDensityTier(ch)];
+          ? effect.flashColor
+          : finalPalette[getDensityTier(ch)];
       lastColor = drawCell(ch, r, c, width, color, lastColor);
     }
   }
 
-  const dropColor = state.colorDrops ? "#38bdf8" : "#cbd5e1";
+  const activeColor = state.colorDrops ? effect.activeColor : "#cbd5e1";
   lastColor = "";
-  for (const piece of active) {
-    const r = Math.min(piece.targetRow, Math.floor(piece.y));
-    const c = piece.targetCol;
-    if (r < 0 || r >= height || landed[r][c] === 1) continue;
+  for (const p of activeParticles) {
+    const r = p.targetRow;
+    const c = p.targetCol;
+    const drawC = p.drawCol;
+    const drawR = p.drawRow;
+    if (drawC < -2 || drawC > width + 1 || drawR < -2 || drawR > height + 1) {
+      continue;
+    }
     const ch =
-      state.gifFrames && activeRows[piece.targetRow][c] !== " "
-        ? activeRows[piece.targetRow][c]
-        : piece.char;
-    lastColor = drawCell(ch, r, c, width, dropColor, lastColor);
+      state.mode !== "decode" &&
+      state.gifFrames &&
+      activeRows[r][c] !== " "
+        ? activeRows[r][c]
+        : p.char;
+    lastColor = drawCell(ch, r, c, width, activeColor, lastColor, drawC, drawR);
   }
 }
 
@@ -438,7 +522,7 @@ function updateStatus() {
   const { revealedCount, totalTargets, isComplete } = state.engine;
   const pct =
     totalTargets > 0 ? Math.round((revealedCount / totalTargets) * 100) : 100;
-  const label = state.mode === "matrix" ? "Matrix Rain" : "Falling Pieces";
+  const label = getEffectConfig().label;
   const gifNote = state.gifFrames
     ? ` • GIF ${state.gifIndex + 1}/${state.gifFrames.length}`
     : "";
@@ -452,7 +536,7 @@ function renderCurrentFrame() {
   if (state.mode === "matrix") {
     drawMatrixFrame(state.engine);
   } else {
-    drawFallingFrame(state.engine);
+    drawParticleFrame(state.engine, getEffectConfig());
   }
   updateStatus();
 }
@@ -513,13 +597,9 @@ function startAnimation() {
 
   showStudioView();
 
-  const baseDuration = state.mode === "matrix" ? 6.0 : 5.5;
-  const duration = baseDuration / state.speedMultiplier;
-
-  state.engine =
-    state.mode === "matrix"
-      ? new MatrixRainEngine(state.art, { duration })
-      : new FallingPiecesEngine(state.art, { duration });
+  const effect = getEffectConfig();
+  const duration = effect.duration / state.speedMultiplier;
+  state.engine = new effect.Engine(state.art, { duration });
 
   if (state.distortion) {
     state.distortion.clear();
@@ -543,26 +623,21 @@ function showInstantArt() {
 
   showStudioView();
 
-  const engine =
-    state.mode === "matrix"
-      ? new MatrixRainEngine(state.art, { duration: 1 })
-      : new FallingPiecesEngine(state.art, { duration: 1 });
-
-  if (state.mode === "matrix") {
-    for (let r = 0; r < engine.height; r += 1) {
-      engine.revealed[r].fill(1);
-    }
-    engine.revealedCount = engine.totalTargets;
-    engine.streams.fill(null);
-    engine.hasActiveFlash = false;
-  } else {
-    for (let r = 0; r < engine.height; r += 1) {
-      engine.landed[r].fill(1);
-    }
-    engine.landedCount = engine.totalTargets;
-    engine.active = [];
-    engine.hasActiveFlash = false;
+  const effect = getEffectConfig();
+  const engine = new effect.Engine(state.art, { duration: 1 });
+  for (let r = 0; r < engine.height; r += 1) {
+    engine.revealed[r].fill(1);
   }
+  if ("landedCount" in engine) {
+    engine.landedCount = engine.totalTargets;
+  } else {
+    engine.revealedCount = engine.totalTargets;
+  }
+  if (engine.streams) engine.streams.fill(null);
+  if (engine.active) engine.active = [];
+  if (engine.activeBands) engine.activeBands = [];
+  if (engine.activeParticles) engine.activeParticles = [];
+  engine.hasActiveFlash = false;
 
   state.engine = engine;
   measureCanvasMetrics();
@@ -595,7 +670,6 @@ function setArtText(rawText, filename, options = {}) {
     photoGroup.hidden = true;
     gifRow.hidden = true;
   }
-  btnSaveArt.hidden = !isCustom;
   artMeta.textContent = `${filename} • ${parsed.width}×${parsed.height} (${parsed.totalTargets} chars)`;
 
   if (animate) {
@@ -658,7 +732,6 @@ function convertLoadedMedia(animate = false) {
     state.rawArtText = asciiTexts[state.gifIndex];
     state.filename = `${baseName}_ascii.txt`;
     state.distortion = new DistortionField(unionGrid.width, unionGrid.height);
-    btnSaveArt.hidden = false;
     artMeta.textContent = `${name} • ${unionGrid.width}×${unionGrid.height} (${parsedFrames.length} frames)`;
 
     if (animate) {
@@ -802,10 +875,12 @@ function toggleFullscreen() {
 }
 
 function setMode(mode) {
+  if (!EFFECTS[mode]) return;
   state.mode = mode;
-  btnMatrix.classList.toggle("active", mode === "matrix");
-  btnFalling.classList.toggle("active", mode === "falling");
-  btnHudMode.textContent = mode === "matrix" ? "Switch: Falling" : "Switch: Matrix";
+  for (const btn of effectButtons) {
+    btn.classList.toggle("active", btn.dataset.mode === mode);
+  }
+  btnHudMode.textContent = `Next: ${EFFECTS[getNextMode(mode)].label}`;
   updateToneButtonLabel();
   if (state.view === "studio" && state.art) {
     startAnimation();
@@ -904,11 +979,13 @@ urlForm.addEventListener("submit", async (event) => {
   await loadUrlSource(`/api/fetch-image?url=${encodeURIComponent(rawUrl)}`, cleanName);
 });
 
-btnMatrix.addEventListener("click", () => setMode("matrix"));
-btnFalling.addEventListener("click", () => setMode("falling"));
-btnHudMode.addEventListener("click", () =>
-  setMode(state.mode === "matrix" ? "falling" : "matrix"),
-);
+for (const btn of effectButtons) {
+  btn.addEventListener("click", () => {
+    closeDrawer();
+    setMode(btn.dataset.mode);
+  });
+}
+btnHudMode.addEventListener("click", () => setMode(getNextMode()));
 btnReplay.addEventListener("click", () => {
   closeDrawer();
   startAnimation();
@@ -1007,40 +1084,133 @@ btnGifToggle.addEventListener("click", () => {
   }
 });
 
+function triggerBlobDownload(blob, downloadName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = downloadName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function getExportBaseName() {
+  return (state.filename || "ascii_art").replace(/\.[^.]+$/, "") || "ascii_art";
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return ok;
+}
+
+function renderAsciiToPngBlob() {
+  const rows =
+    state.gifFrames && state.gifFrames.length > 0
+      ? state.gifFrames[state.gifIndex].rows
+      : state.art?.rows;
+  if (!rows || rows.length === 0) return Promise.resolve(null);
+
+  const artH = rows.length;
+  const artW = rows[0].length;
+  const offCanvas = document.createElement("canvas");
+  const offCtx = offCanvas.getContext("2d");
+
+  offCtx.font = `14px ${FONT_STACK}`;
+  const refCharW = Math.max(4, offCtx.measureText("M").width);
+  const maxContentW = 2400;
+  const maxContentH = 2800;
+  const scale = Math.min(
+    1,
+    maxContentW / (artW * refCharW),
+    maxContentH / (artH * refCharW * 1.95),
+  );
+  const fontSize = Math.max(6, Math.round(14 * scale * 10) / 10);
+
+  offCtx.font = `${fontSize}px ${FONT_STACK}`;
+  const charW = offCtx.measureText("M").width;
+  const rowH = charW * 1.95;
+  const pad = Math.round(Math.max(16, fontSize * 1.8));
+
+  offCanvas.width = Math.ceil(artW * charW + pad * 2);
+  offCanvas.height = Math.ceil(artH * rowH + pad * 2);
+
+  offCtx.fillStyle = "#030605";
+  offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+  offCtx.font = `${fontSize}px ${FONT_STACK}`;
+  offCtx.textBaseline = "top";
+
+  const useGreen =
+    (state.mode === "matrix" && !state.whiteFinal) ||
+    (state.mode === "decode" && state.colorDrops);
+  const palette = useGreen ? MATRIX_FINAL_SHADES : WHITE_FINAL_SHADES;
+
+  let lastColor = "";
+  for (let r = 0; r < artH; r += 1) {
+    const row = rows[r];
+    const y = pad + r * rowH;
+    for (let c = 0; c < artW; c += 1) {
+      const ch = row[c];
+      if (ch === " ") continue;
+      const color = palette[getDensityTier(ch)];
+      if (color !== lastColor) {
+        offCtx.fillStyle = color;
+        lastColor = color;
+      }
+      offCtx.fillText(ch, pad + c * charW, y);
+    }
+  }
+
+  return new Promise((resolve) => {
+    offCanvas.toBlob((blob) => resolve(blob), "image/png");
+  });
+}
+
+btnCopyTxt.addEventListener("click", async () => {
+  if (!state.rawArtText) return;
+  const ok = await copyTextToClipboard(state.rawArtText);
+  btnCopyTxt.textContent = ok ? "Copied!" : "Copy failed";
+  setTimeout(() => {
+    btnCopyTxt.textContent = "Copy .txt";
+  }, 1500);
+});
+
 btnDownloadTxt.addEventListener("click", () => {
   if (!state.rawArtText) return;
   const blob = new Blob([state.rawArtText], {
     type: "text/plain;charset=utf-8",
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = state.filename.endsWith(".txt")
-    ? state.filename
-    : `${state.filename}.txt`;
-  link.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, `${getExportBaseName()}.txt`);
 });
 
-btnSaveArt.addEventListener("click", async () => {
-  if (!state.rawArtText) return;
-  btnSaveArt.disabled = true;
+btnDownloadPng.addEventListener("click", async () => {
+  if (!state.art) return;
+  btnDownloadPng.disabled = true;
   try {
-    const res = await fetch("/api/art", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ art: state.rawArtText }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    btnSaveArt.textContent = "Saved!";
-    setTimeout(() => {
-      btnSaveArt.textContent = "Save art.txt";
-      btnSaveArt.disabled = false;
-    }, 1500);
-  } catch (err) {
-    errorBanner.textContent = `Could not save art.txt (${err.message}).`;
-    errorBanner.hidden = false;
-    btnSaveArt.disabled = false;
+    const blob = await renderAsciiToPngBlob();
+    if (blob) {
+      triggerBlobDownload(blob, `${getExportBaseName()}.png`);
+    }
+  } finally {
+    btnDownloadPng.disabled = false;
   }
 });
 
@@ -1091,6 +1261,8 @@ window.addEventListener("keydown", (event) => {
   } else if (event.code === "Space" && state.view === "studio") {
     event.preventDefault();
     startAnimation();
+  } else if (event.key >= "1" && event.key <= String(EFFECT_ORDER.length)) {
+    setMode(EFFECT_ORDER[Number(event.key) - 1]);
   } else if (event.key === "m" || event.key === "M") {
     setMode("matrix");
   } else if (event.key === "f" || event.key === "F") {
