@@ -155,7 +155,7 @@ const state = {
   gifElapsed: 0,
   gifPlaying: true,
   photoSettings: {
-    width: 160,
+    width: 110,
     contrast: 1.25,
     edgeBoost: 0.25,
     inkMode: false,
